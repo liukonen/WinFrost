@@ -17,6 +17,7 @@ Global
 		Release|Any CPU = Release|Any CPU
 		Release|x64 = Release|x64
 		Release|x86 = Release|x86
+		Release|arm64 = Release|arm64
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{155CB3BB-600C-4651-8CCB-D578963D66D4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
@@ -31,6 +32,8 @@ Global
 		{155CB3BB-600C-4651-8CCB-D578963D66D4}.Release|x64.Build.0 = Release|x64
 		{155CB3BB-600C-4651-8CCB-D578963D66D4}.Release|x86.ActiveCfg = Release|x86
 		{155CB3BB-600C-4651-8CCB-D578963D66D4}.Release|x86.Build.0 = Release|x86
+		{155CB3BB-600C-4651-8CCB-D578963D66D4}.Release|arm64.ActiveCfg = Release|arm64
+		{155CB3BB-600C-4651-8CCB-D578963D66D4}.Release|arm64.Build.0 = Release|arm64
 		{951BF565-5DAA-45D4-A972-04E2CFACB1A5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{951BF565-5DAA-45D4-A972-04E2CFACB1A5}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{951BF565-5DAA-45D4-A972-04E2CFACB1A5}.Debug|x64.ActiveCfg = Debug|x64
@@ -40,9 +43,11 @@ Global
 		{951BF565-5DAA-45D4-A972-04E2CFACB1A5}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{951BF565-5DAA-45D4-A972-04E2CFACB1A5}.Release|Any CPU.Build.0 = Release|Any CPU
 		{951BF565-5DAA-45D4-A972-04E2CFACB1A5}.Release|x64.ActiveCfg = Release|Any CPU
-		{951BF565-5DAA-45D4-A972-04E2CFACB1A5}.Release|x64.Build.0 = Release|Any CPU
+		{951BF565-5DAA-45D4-A972-04E2CFACB1A5}.Release|x64.Build.0 = Release|x64
 		{951BF565-5DAA-45D4-A972-04E2CFACB1A5}.Release|x86.ActiveCfg = Release|Any CPU
 		{951BF565-5DAA-45D4-A972-04E2CFACB1A5}.Release|x86.Build.0 = Release|Any CPU
+		{951BF565-5DAA-45D4-A972-04E2CFACB1A5}.Release|arm64.ActiveCfg = Release|arm64
+		{951BF565-5DAA-45D4-A972-04E2CFACB1A5}.Release|arm64.Build.0 = Release|arm64
 		{54710FB9-F0AC-4DE0-9485-C26AB7141044}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{54710FB9-F0AC-4DE0-9485-C26AB7141044}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{54710FB9-F0AC-4DE0-9485-C26AB7141044}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -55,6 +60,8 @@ Global
 		{54710FB9-F0AC-4DE0-9485-C26AB7141044}.Release|x64.Build.0 = Release|Any CPU
 		{54710FB9-F0AC-4DE0-9485-C26AB7141044}.Release|x86.ActiveCfg = Release|Any CPU
 		{54710FB9-F0AC-4DE0-9485-C26AB7141044}.Release|x86.Build.0 = Release|Any CPU
+		{54710FB9-F0AC-4DE0-9485-C26AB7141044}.Release|arm64.ActiveCfg = Release|Any CPU
+		{54710FB9-F0AC-4DE0-9485-C26AB7141044}.Release|arm64.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

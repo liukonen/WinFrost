@@ -1,0 +1,166 @@
+# ===========================================================================
+# GitLab CI/CD for WinFrost — FULLY AUTOMATED RELEASE PIPELINE
+# ===========================================================================
+stages:
+  - deploy
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+variables:
+  CONFIGURATION: "Release"
+  SOLUTION_FILE: "winFrost.sln"
+
+auto-release:
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_MESSAGE =~ /\[skip ci\]/
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - Set-StrictMode -Version Latest
+    - $ErrorActionPreference = 'Stop'
+
+    - if (-not $env:GITLAB_BOT_TOKEN) { throw "Missing GITLAB_BOT_TOKEN CI/CD variable." }
+
+    # ---------------------------------------------------------------- setup
+    - git config user.name  "ci-release"
+    - git config user.email "ci-release@users.noreply.gitlab.com"
+    - git fetch --tags --force --quiet origin
+
+    - $uri = [System.Uri]$env:CI_REPOSITORY_URL
+    - $authRepoUrl = "$($uri.Scheme)://oauth2:$($env:GITLAB_BOT_TOKEN)@$($uri.Host)$($uri.AbsolutePath)"
+    - git remote set-url origin $authRepoUrl
+
+    - |
+      $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
+        -latest -products * -requires Microsoft.Component.MSBuild `
+        -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+      if (-not $msbuild) { throw "MSBuild.exe not found on runner." }
+
+    # ------------------------------------------------------- version bump
+    - $latestTag = git tag -l "v[0-9]*.[0-9]*.[0-9]*" --sort=-v:refname | Select-Object -First 1
+    - |
+      if ($latestTag -match '^v(\d+)\.(\d+)\.(\d+)$') {
+        $major = [int]$Matches[1]; $minor = [int]$Matches[2]; $patch = [int]$Matches[3] + 1
+      } else {
+        $major = 0; $minor = 1; $patch = 0
+      }
+    - $tag     = "v$major.$minor.$patch"
+    - $asmVer  = "$major.$minor.$patch.0"
+    - $infoVer = "$major.$minor.$patch"
+    - Write-Host "==> Releasing $tag (assembly $asmVer)"
+
+    - |
+      $versionFiles = @(
+        "winFrost/Properties/AssemblyInfo.cs",
+        "CefBrowser/Properties/AssemblyInfo.cs",
+        "WinFrostInterfaces/Properties/AssemblyInfo.cs"
+      )
+      foreach ($file in $versionFiles) {
+        if (-not (Test-Path $file)) { throw "Version file not found: $file" }
+        $content = Get-Content -Path $file -Raw
+        $content = [regex]::Replace($content, 'AssemblyVersion\("[^"]*"\)',              "AssemblyVersion(`"$asmVer`")")
+        $content = [regex]::Replace($content, 'AssemblyFileVersion\("[^"]*"\)',          "AssemblyFileVersion(`"$asmVer`")")
+        if ($content -notmatch 'AssemblyInformationalVersion') {
+          $content = $content.TrimEnd() + "`r`n[assembly: AssemblyInformationalVersion(`"$infoVer`")]`r`n"
+        } else {
+          $content = [regex]::Replace($content, 'AssemblyInformationalVersion\("[^"]*"\)', "AssemblyInformationalVersion(`"$infoVer`")")
+        }
+        Set-Content -Path $file -Value $content -NoNewline
+      }
+
+    # ------------------------------------------------------------- build
+    - |
+      $nuget = Get-Command nuget.exe -ErrorAction SilentlyContinue
+      if ($nuget) { & $nuget.Source restore $env:SOLUTION_FILE }
+      else { & $msbuild $env:SOLUTION_FILE -t:Restore -p:Configuration=$env:CONFIGURATION }
+
+    - |
+      Write-Host "==> Building x64 ..."
+      & $msbuild $env:SOLUTION_FILE -t:Rebuild -p:Configuration=$env:CONFIGURATION -p:Platform=x64 -m
+      Write-Host "==> Building arm64 ..."
+      & $msbuild $env:SOLUTION_FILE -t:Rebuild -p:Configuration=$env:CONFIGURATION -p:Platform=arm64 -m
+
+    # ----------------------------------------- bundle, zip, per-zip sha256
+    - |
+      foreach ($arch in @("x64", "arm64")) {
+        $outDir  = "winFrost/bin/$arch/$env:CONFIGURATION"
+        $zipName = "winfrost-$arch-$tag.zip"
+        $shaName = "$zipName.sha256"
+
+        if (-not (Test-Path "$outDir/winFrost.exe")) { throw "winFrost.exe not found in $outDir" }
+
+        $pkgRoot = Get-ChildItem -Path "packages" -Directory -Filter "chromiumembeddedframework.runtime.win-$arch.*" -ErrorAction SilentlyContinue |
+          Sort-Object Name -Descending | Select-Object -First 1
+        if ($pkgRoot) {
+          foreach ($dir in @("$($pkgRoot.FullName)\runtimes\win-$arch\native", "$($pkgRoot.FullName)\CEF\win-$arch")) {
+            if (Test-Path $dir) {
+              Write-Host "    Bundling CEF natives from $dir"
+              Copy-Item -Path "$dir\*" -Destination $outDir -Recurse -Force
+            }
+          }
+        }
+
+        if (Test-Path $zipName) { Remove-Item $zipName -Force }
+        Compress-Archive -Path "$outDir\*" -DestinationPath $zipName -CompressionLevel Optimal
+
+        $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$hash  $zipName" | Set-Content -Path $shaName -NoNewline
+
+        Write-Host "    Created $zipName + $shaName"
+      }
+
+    # ------------------------------------------- commit, tag, push
+    - |
+      $versionFiles = @(
+        "winFrost/Properties/AssemblyInfo.cs",
+        "CefBrowser/Properties/AssemblyInfo.cs",
+        "WinFrostInterfaces/Properties/AssemblyInfo.cs"
+      )
+      git add -- $versionFiles
+      git commit -m "chore(release): bump version to $tag [skip ci]"
+      git push origin "HEAD:$env:CI_DEFAULT_BRANCH"
+      git tag -a $tag -m "Release $tag"
+      git push origin $tag
+
+    # ------------------------------------------- create GitLab Release
+    - $verClean   = $tag.TrimStart('v')
+    - $apiBase    = "$($env:CI_SERVER_URL)/api/v4"
+    - $projectId  = $env:CI_PROJECT_ID
+    - $headers    = @{ "PRIVATE-TOKEN" = $env:GITLAB_BOT_TOKEN }
+    - $releaseUrl = "$apiBase/projects/$projectId/releases/$([uri]::EscapeDataString($tag))"
+
+    - |
+      $range = if ($latestTag) { "$latestTag..HEAD" } else { "HEAD" }
+      $notes = git log --oneline $range 2>$null
+      $description = "Automated release build for $tag.`n`n## Changes`n$($notes -join "`n")"
+      $body = @{
+        tag_name    = $tag
+        name        = "WinFrost $tag"
+        description = $description
+      } | ConvertTo-Json
+      Invoke-RestMethod -Method Post -Uri "$apiBase/projects/$projectId/releases" `
+        -Headers $headers -ContentType "application/json" -Body $body | Out-Null
+
+    - |
+      foreach ($file in (Get-ChildItem -Path . -Include "winfrost-x64-$tag.zip*","winfrost-arm64-$tag.zip*")) {
+        $pkgUrl = "$apiBase/projects/$projectId/packages/generic/winfrost/$verClean/$($file.Name)"
+        Invoke-RestMethod -Method Put -Uri $pkgUrl -Headers $headers -InFile $file.FullName | Out-Null
+
+        $linkBody = @{ name = $file.Name; url = $pkgUrl; link_type = "package" } | ConvertTo-Json
+        try {
+          Invoke-RestMethod -Method Post -Uri "$releaseUrl/assets/links" `
+            -Headers $headers -ContentType "application/json" -Body $linkBody | Out-Null
+        } catch {
+          Write-Warning "Asset link may already exist for $($file.Name): $($_.Exception.Message)"
+        }
+      }
+  artifacts:
+    paths:
+      - "winfrost-x64-*.zip"
+      - "winfrost-x64-*.zip.sha256"
+      - "winfrost-arm64-*.zip"
+      - "winfrost-arm64-*.zip.sha256"
+    expire_in: 1 week
