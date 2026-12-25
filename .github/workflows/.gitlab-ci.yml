@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+    # Do not rebuild when only the CI workflow file itself changes
+    paths-ignore:
+      - '.github/workflows/.gitlab-ci.yml'
 
 permissions:
   contents: write
@@ -103,8 +106,8 @@ jobs:
             & $msbuild $env:SOLUTION_FILE -t:Restore -p:Configuration=$env:CONFIGURATION
           }
 
-          & $msbuild $env:SOLUTION_FILE -t:Rebuild -p:Configuration=$env:CONFIGURATION -p:Platform=x64 -m
-          & $msbuild $env:SOLUTION_FILE -t:Rebuild -p:Configuration=$env:CONFIGURATION -p:Platform=arm64 -m
+          & $msbuild $env:SOLUTION_FILE -t:Rebuild -p:Configuration=$env:CONFIGURATION -p:Platform=x64 -p:DebugType=None -p:DebugSymbols=false -m
+          & $msbuild $env:SOLUTION_FILE -t:Rebuild -p:Configuration=$env:CONFIGURATION -p:Platform=arm64 -p:DebugType=None -p:DebugSymbols=false -m
 
       - name: Bundle CEF, zip, and generate per-zip SHA-256
         if: steps.bump.outputs.skip != 'true'
@@ -113,12 +116,28 @@ jobs:
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
 
+          winget install --id 7zip.7zip -e --silent --accept-package-agreements --accept-source-agreements
+          $env:PATH += ";$env:ProgramFiles\7-Zip"
+
           $tag = "${{ steps.bump.outputs.tag }}"
           New-Item -ItemType Directory -Path "dist" -Force | Out-Null
 
+          # Locate 7-Zip for aggressive compression (falls back to Compress-Archive)
+          $sevenZip = $null
+          $cmd = Get-Command 7z.exe -ErrorAction SilentlyContinue
+          if ($cmd) {
+            $sevenZip = $cmd.Source
+          } else {
+            $candidate = "C:\Program Files\7-Zip\7z.exe"
+            if (Test-Path $candidate) { $sevenZip = $candidate }
+          }
+
+          # Pick extension based on whatever compression tool we found
+          $archiveExt = if ($sevenZip) { "7z" } else { "zip" }
+
           foreach ($arch in @("x64", "arm64")) {
             $outDir  = "winFrost/bin/$arch/$env:CONFIGURATION"
-            $zipName = "dist/winfrost-$arch-$tag.zip"
+            $zipName = "dist/winfrost-$arch-$tag.$archiveExt"
             $shaName = "$zipName.sha256"
 
             if (-not (Test-Path "$outDir/winFrost.exe")) { throw "winFrost.exe not found in $outDir" }
@@ -133,8 +152,24 @@ jobs:
               }
             }
 
+            # Remove any generated PDB files to keep the archive minimal
+            Get-ChildItem -Path $outDir -Filter *.pdb -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force
+
             if (Test-Path $zipName) { Remove-Item $zipName -Force }
-            Compress-Archive -Path "$outDir\*" -DestinationPath $zipName -CompressionLevel Optimal
+
+            if ($sevenZip) {
+              # Use 7-Zip with maximum compression (-mx=9)
+              $zipFull = [System.IO.Path]::GetFullPath($zipName)
+              Push-Location $outDir
+              try {
+                & $sevenZip a -t7z -mx=9 $zipFull "*" | Out-Null
+              } finally {
+                Pop-Location
+              }
+            } else {
+              # Fallback: zip with optimal compression
+              Compress-Archive -Path "$outDir\*" -DestinationPath $zipName -CompressionLevel Optimal
+            }
 
             $baseZip = Split-Path $zipName -Leaf
             $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -170,6 +205,10 @@ jobs:
           generate_release_notes: true
           files: |
             dist/winfrost-x64-*.zip
+            dist/winfrost-x64-*.7z
             dist/winfrost-x64-*.zip.sha256
+            dist/winfrost-x64-*.7z.sha256
             dist/winfrost-arm64-*.zip
+            dist/winfrost-arm64-*.7z
             dist/winfrost-arm64-*.zip.sha256
+            dist/winfrost-arm64-*.7z.sha256
