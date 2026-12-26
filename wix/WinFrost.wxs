@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <?include files.wxs?>
   <Product Id="*" Name="WinFrost" Language="1033" Version="__TAG__" Manufacturer="WinFrost" UpgradeCode="{A1B2C3D4-E5F6-7890-ABCD-1234567890AB}">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" />
     <MajorUpgrade AllowDowngrades="no" AllowSameVersionUpgrades="yes" />

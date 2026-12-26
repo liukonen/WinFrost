@@ -189,29 +189,19 @@ jobs:
             & $heat dir $outDir -dr INSTALLFOLDER -cg ProductComponents -gg -g1 -srd -sfrag -sreg -ag -out $filesWxs
             if ($LASTEXITCODE -ne 0) { throw "heat.exe failed" }
 
-            # Guard against CNDL0048 if WinFrost.wxs or heat output expects an include vs fragment
             $templatePath = Join-Path $repoRoot "wix/WinFrost.wxs"
             if (-not (Test-Path $templatePath)) { throw "WiX template not found: $templatePath" }
             $msiVersion = $tag -replace '^v', ''
-            Copy-Item -Path $templatePath -Destination $mainWxs -Force
-            (Get-Content -Path $mainWxs -Raw).Replace("__TAG__", $msiVersion) | Set-Content -Path $mainWxs -NoNewline
+            (Get-Content -Path $templatePath -Raw).Replace("__TAG__", $msiVersion) | Set-Content -Path $mainWxs -NoNewline
 
-            $mainUsesInclude = (Get-Content -Path $mainWxs -Raw) -match 'files\.wxs'
-            if ($mainUsesInclude) {
-              $includeWxi = Join-Path $wxsDir "files.wxi"
-              Copy-Item -Path $filesWxs -Destination $includeWxi -Force
-              & $candle -nologo -arch x64 -out $mainWixobj $mainWxs
-              if ($LASTEXITCODE -ne 0) { throw "candle.exe failed on main.wxs (include mode)" }
-              & $light -nologo $mainWixobj -out $msiOutPath -ext WixUtilExtension -sice:ICE61
-              if ($LASTEXITCODE -ne 0) { throw "light.exe failed" }
-            } else {
-              & $candle -nologo -arch x64 -out $mainWixobj $mainWxs
-              if ($LASTEXITCODE -ne 0) { throw "candle.exe failed on main.wxs" }
-              & $candle -nologo -arch x64 -out $filesWixobj $filesWxs
-              if ($LASTEXITCODE -ne 0) { throw "candle.exe failed on files.wxs" }
-              & $light -nologo $mainWixobj $filesWixobj -out $msiOutPath -ext WixUtilExtension -sice:ICE61
-              if ($LASTEXITCODE -ne 0) { throw "light.exe failed" }
-            }
+            & $candle -nologo -arch x64 -out $mainWixobj $mainWxs
+            if ($LASTEXITCODE -ne 0) { throw "candle.exe failed on main.wxs" }
+
+            & $candle -nologo -arch x64 -out $filesWixobj $filesWxs
+            if ($LASTEXITCODE -ne 0) { throw "candle.exe failed on files.wxs" }
+
+            & $light -nologo $mainWixobj $filesWixobj -out $msiOutPath -ext WixUtilExtension -sice:ICE61
+            if ($LASTEXITCODE -ne 0) { throw "light.exe failed" }
 
             $hash = (Get-FileHash -Path $msiOutPath -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $msiName" | Set-Content -Path "$msiOutPath.sha256" -NoNewline
