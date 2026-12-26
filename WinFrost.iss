@@ -27,10 +27,6 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
-; Lowest privileges — installing to a user-writable path, no UAC needed
-PrivilegesRequired=lowest
-; Allow normal (non-admin) users to install
-UserInstallable=yes
 
 [Tasks]
 ; Desktop shortcut (checked by default)
