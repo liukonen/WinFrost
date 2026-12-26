@@ -7,6 +7,8 @@ on:
     # Do not rebuild when only the CI workflow file itself changes
     paths-ignore:
       - '.github/workflows/.gitlab-ci.yml'
+  # Allow running the release build manually from the Actions tab
+  workflow_dispatch:
 
 permissions:
   contents: write
