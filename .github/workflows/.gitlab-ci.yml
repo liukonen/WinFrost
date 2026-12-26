@@ -43,6 +43,7 @@ jobs:
           git config user.email "ci-release@users.noreply.github.com"
 
       - name: Bump AssemblyInfo versions
+        id: bump
         shell: pwsh
         run: |
           Set-StrictMode -Version Latest
@@ -147,10 +148,10 @@ jobs:
           $tag = "${{ steps.bump.outputs.tag }}"
           if (-not $tag) { throw "Release tag is empty; cannot determine package names." }
 
-          # WiX Toolset (candle.exe / light.exe / heat.exe) for MSI authoring
-          winget install --id wixtoolset.wix311 -e --silent --accept-package-agreements --accept-source-agreements | Out-Null
-          $candle = (Get-Command candle.exe -ErrorAction SilentlyContinue).Source
-          if (-not $candle) { throw "WiX candle.exe not found after installing WiX Toolset." }
+          # WiX Toolset 3.14 is preinstalled on GitHub runners; candle.exe, heat.exe, light.exe are in PATH
+          $candleCmd = Get-Command candle.exe -ErrorAction SilentlyContinue
+          if (-not $candleCmd) { throw "WiX candle.exe not found on PATH." }
+          $candle = $candleCmd.Source
           $wixDir = Split-Path $candle -Parent
           $heat  = Join-Path $wixDir "heat.exe"
           $light = Join-Path $wixDir "light.exe"
