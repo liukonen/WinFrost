@@ -369,7 +369,7 @@ namespace WinFrostShared
                 // Try user config first (per-app data folder, writable for standard users)
                 var userCfg = ConfigurationManager.OpenMappedExeConfiguration(
                     new ExeConfigurationFileMap { ExeConfigFilename = UserConfigPath }, ConfigurationUserLevel.None);
-                string value = userCfg.AppSettings.Settings[key] as string;
+                string value = userCfg.AppSettings.Settings[key]?.Value;
                 if (!string.IsNullOrEmpty(value)) { return value; }
                 return ConfigurationManager.AppSettings[key];
             }
