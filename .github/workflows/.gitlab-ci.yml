@@ -105,6 +105,7 @@ jobs:
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
           $tag = "${{ steps.bump.outputs.tag }}"
+          if (-not $tag) { throw "Release tag is empty; cannot determine package names." }
           New-Item -ItemType Directory -Path "dist" -Force | Out-Null
 
           foreach ($arch in @("x64")) {
@@ -144,6 +145,7 @@ jobs:
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
           $tag = "${{ steps.bump.outputs.tag }}"
+          if (-not $tag) { throw "Release tag is empty; cannot determine package names." }
 
           # WiX Toolset (candle.exe / light.exe / heat.exe) for MSI authoring
           winget install --id wixtoolset.wix311 -e --silent --accept-package-agreements --accept-source-agreements | Out-Null
@@ -165,16 +167,24 @@ jobs:
             $mainWxs  = "$wxsDir/main.wxs"
 
             # Harvest every file from the build output into a WiX component group rooted at INSTALLFOLDER
-            & $heat dir $outDir -dr INSTALLFOLDER -cg ProductComponents -gg -g1 -srd -sfrag -out $filesWxs | Out-Null
+            & $heat dir $outDir -dr INSTALLFOLDER -cg ProductComponents -gg -g1 -srd -sfrag -out $filesWxs
+            if ($LASTEXITCODE -ne 0) { throw "heat.exe failed" }
 
-            # Use the repo WiX template (injects the release tag) and avoid a here-string in YAML
+            # Use the repo WiX template (injects the release version, without the leading 'v')
+            $msiVersion = $tag -replace '^v', ''
             Copy-Item -Path "wix/WinFrost.wxs" -Destination $mainWxs -Force
-            (Get-Content -Path $mainWxs -Raw).Replace("__TAG__", $tag) | Set-Content -Path $mainWxs -NoNewline
+            (Get-Content -Path $mainWxs -Raw).Replace("__TAG__", $msiVersion) | Set-Content -Path $mainWxs -NoNewline
+
+            # Resolve the output path BEFORE Push-Location, otherwise light.exe
+            # writes the MSI relative to the wix working directory.
+            $msiOutPath = [System.IO.Path]::GetFullPath((Join-Path (Get-Location) $msiName))
 
             Push-Location $wxsDir
             try {
-              & $candle $mainWxs -out main.wixobj | Out-Null
-              & $light main.wixobj -out ([System.IO.Path]::GetFullPath($msiName)) -ext WixUtilExtension | Out-Null
+              & $candle $mainWxs -out main.wixobj
+              if ($LASTEXITCODE -ne 0) { throw "candle.exe failed" }
+              & $light main.wixobj -out $msiOutPath -ext WixUtilExtension
+              if ($LASTEXITCODE -ne 0) { throw "light.exe failed" }
             } finally {
               Pop-Location
             }
