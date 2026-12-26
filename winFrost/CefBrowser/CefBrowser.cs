@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using WinFrostShared;
 
@@ -28,8 +29,14 @@ namespace CefBrowser
             webView.Dock = DockStyle.Fill;
             BrowserDock.Controls.Add(webView);
 
-            // Wait for the WebView2 core to be initialized, then navigate
-            await webView.EnsureCoreWebView2Async();
+            // Wait for the WebView2 core to be initialized, then navigate.
+            // Use a per-user writable data folder; the default resolves next to
+            // the executable, which is read-only when installed to Program Files.
+            var env = await CoreWebView2Environment.CreateAsync(
+                null,
+                Shared.DataPath,
+                null);
+            await webView.EnsureCoreWebView2Async(env);
             webView.Source = new Uri(Url);
 
             // Restore this window's previous size/location (keyed by URL)

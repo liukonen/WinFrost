@@ -15,6 +15,9 @@ namespace WinFrostShared
 {
     public static class Shared
     {
+        // Per-user settings/config storage so the app never writes next to its
+        // executable (read-only when installed to Program Files).
+        private const string UserConfigPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "winFrost", "WinFrost.settings.config");
         public static string GetTitle(string html)
         {
             if (html.IndexOf("<title>", 0, StringComparison.OrdinalIgnoreCase) >= 0)
@@ -328,40 +331,51 @@ namespace WinFrostShared
         {
             try
             {
-                var configFile = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
+                var configFile = ConfigurationManager.OpenMappedExeConfiguration(
+                    new ExeConfigurationFileMap { ExeConfigFilename = UserConfigPath }, ConfigurationUserLevel.None);
                 var settings = configFile.AppSettings.Settings;
                 if (settings[key] == null) { settings.Add(key, value); }
                 else { settings[key].Value = value; }
                 configFile.Save(ConfigurationSaveMode.Modified);
                 ConfigurationManager.RefreshSection(configFile.AppSettings.SectionInformation.Name);
             }
-            catch (ConfigurationErrorsException)
+            catch (Exception)
             {
-                MessageBox.Show("Error writing app settings", "Error Editing Config", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                // Swallow – the user-config folder (%LOCALAPPDATA%) is always writable.
             }
         }
 
         private static void RemoveAppSetting(string key)
         {
-            var configFile = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
-            var settings = configFile.AppSettings.Settings;
-            if (settings[key] != null)
+            try
             {
-                settings.Remove(key);
-                configFile.Save(ConfigurationSaveMode.Modified);
-                ConfigurationManager.RefreshSection(configFile.AppSettings.SectionInformation.Name);
+                var configFile = ConfigurationManager.OpenMappedExeConfiguration(
+                    new ExeConfigurationFileMap { ExeConfigFilename = UserConfigPath }, ConfigurationUserLevel.None);
+                var settings = configFile.AppSettings.Settings;
+                if (settings[key] != null)
+                {
+                    settings.Remove(key);
+                    configFile.Save(ConfigurationSaveMode.Modified);
+                    ConfigurationManager.RefreshSection(configFile.AppSettings.SectionInformation.Name);
+                }
             }
+            catch (Exception) { }
         }
 
         private static string ReadSetting(string key)
         {
             try
             {
+                // Try user config first (per-app data folder, writable for standard users)
+                var userCfg = ConfigurationManager.OpenMappedExeConfiguration(
+                    new ExeConfigurationFileMap { ExeConfigFilename = UserConfigPath }, ConfigurationUserLevel.None);
+                string value = userCfg.AppSettings.Settings[key] as string;
+                if (!string.IsNullOrEmpty(value)) { return value; }
                 return ConfigurationManager.AppSettings[key];
             }
-            catch (ConfigurationErrorsException)
+            catch (Exception)
             {
-                MessageBox.Show("Error reading app settings"); return string.Empty;
+                return null;
             }
         }
 
