@@ -1,10 +1,13 @@
-﻿namespace winFrost
+﻿using System;
+using System.ComponentModel;
+using System.IO;
+using System.Windows.Forms;
+using System.Drawing;
+
+namespace winFrost
 {
     partial class SettingsForm
     {
-        /// <summary>
-        /// Required designer variable.
-        /// </summary>
         private System.ComponentModel.IContainer components = null;
 
         /// <summary>
@@ -39,8 +42,6 @@
             this.aboutToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.winFrostToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.licenseToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.cEFSharpEngineToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.miBrowserSettings = new System.Windows.Forms.ToolStripMenuItem();
             this.textBox2 = new System.Windows.Forms.TextBox();
             this.label2 = new System.Windows.Forms.Label();
             this.label1 = new System.Windows.Forms.Label();
@@ -56,9 +57,7 @@
             // 
             // menuStrip1
             // 
-            this.menuStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.fileToolStripMenuItem,
-            this.aboutToolStripMenuItem});
+            this.menuStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {this.fileToolStripMenuItem, this.aboutToolStripMenuItem});
             this.menuStrip1.Location = new System.Drawing.Point(0, 0);
             this.menuStrip1.Name = "menuStrip1";
             this.menuStrip1.Size = new System.Drawing.Size(362, 24);
@@ -67,22 +66,17 @@
             // 
             // fileToolStripMenuItem
             // 
-            this.fileToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.exitToolStripMenuItem,
-            this.exitToolStripMenuItem2});
+            this.fileToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {this.exitToolStripMenuItem, this.exitToolStripMenuItem2});
             this.fileToolStripMenuItem.Name = "fileToolStripMenuItem";
             this.fileToolStripMenuItem.Size = new System.Drawing.Size(37, 20);
             this.fileToolStripMenuItem.Text = "File";
             // 
             // exitToolStripMenuItem
             // 
-            this.exitToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.enableToolStripMenuItem1,
-            this.disableToolStripMenuItem1,
-            this.locationToolStripMenuItem});
+            this.exitToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {this.enableToolStripMenuItem1, this.disableToolStripMenuItem1, this.locationToolStripMenuItem});
             this.exitToolStripMenuItem.Name = "exitToolStripMenuItem";
             this.exitToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
-            this.exitToolStripMenuItem.Text = "Cache";
+            this.exitToolStripMenuItem.Text = "Icon Cache";
             // 
             // enableToolStripMenuItem1
             // 
@@ -114,18 +108,14 @@
             // 
             // aboutToolStripMenuItem
             // 
-            this.aboutToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.winFrostToolStripMenuItem,
-            this.cEFSharpEngineToolStripMenuItem,
-            this.miBrowserSettings});
+            this.aboutToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {this.winFrostToolStripMenuItem});
             this.aboutToolStripMenuItem.Name = "aboutToolStripMenuItem";
             this.aboutToolStripMenuItem.Size = new System.Drawing.Size(52, 20);
             this.aboutToolStripMenuItem.Text = "About";
             // 
             // winFrostToolStripMenuItem
             // 
-            this.winFrostToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.licenseToolStripMenuItem});
+            this.winFrostToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {this.licenseToolStripMenuItem});
             this.winFrostToolStripMenuItem.Name = "winFrostToolStripMenuItem";
             this.winFrostToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
             this.winFrostToolStripMenuItem.Text = "WinFrost";
@@ -136,19 +126,6 @@
             this.licenseToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
             this.licenseToolStripMenuItem.Text = "License";
             this.licenseToolStripMenuItem.Click += new System.EventHandler(this.licenseToolStripMenuItem_Click);
-            // 
-            // cEFSharpEngineToolStripMenuItem
-            // 
-            this.cEFSharpEngineToolStripMenuItem.Name = "cEFSharpEngineToolStripMenuItem";
-            this.cEFSharpEngineToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
-            this.cEFSharpEngineToolStripMenuItem.Text = "Browser License";
-            this.cEFSharpEngineToolStripMenuItem.Click += new System.EventHandler(this.cEFSharpEngineToolStripMenuItem_Click);
-            // 
-            // miBrowserSettings
-            // 
-            this.miBrowserSettings.Name = "miBrowserSettings";
-            this.miBrowserSettings.Size = new System.Drawing.Size(180, 22);
-            this.miBrowserSettings.Text = "Browser Settings";
             // 
             // textBox2
             // 
@@ -222,6 +199,7 @@
             this.textBox1.Name = "textBox1";
             this.textBox1.Size = new System.Drawing.Size(223, 20);
             this.textBox1.TabIndex = 13;
+            this.textBox1.Leave += new System.EventHandler(this.textBox1_Leave);
             // 
             // checkBox2
             // 
@@ -249,13 +227,12 @@
             this.Controls.Add(this.textBox1);
             this.Controls.Add(this.menuStrip1);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
-            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.MainMenuStrip = this.menuStrip1;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.Name = "SettingsForm";
             this.ShowIcon = false;
-            this.Text = "Win Frost (Chromium Edition)";
+            this.Text = "Win Frost (WebView2 Edition)";
             this.TopMost = true;
             this.Load += new System.EventHandler(this.SettingsForm_Load);
             this.menuStrip1.ResumeLayout(false);
@@ -263,7 +240,6 @@
             ((System.ComponentModel.ISupportInitialize)(this.pictureBox1)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
-
         }
 
         #endregion
@@ -274,7 +250,6 @@
         private System.Windows.Forms.ToolStripMenuItem aboutToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem winFrostToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem licenseToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem cEFSharpEngineToolStripMenuItem;
         private System.Windows.Forms.TextBox textBox2;
         private System.Windows.Forms.Label label2;
         private System.Windows.Forms.Label label1;
@@ -288,6 +263,5 @@
         private System.Windows.Forms.ToolStripMenuItem enableToolStripMenuItem1;
         private System.Windows.Forms.ToolStripMenuItem disableToolStripMenuItem1;
         private System.Windows.Forms.ToolStripMenuItem locationToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem miBrowserSettings;
     }
 }

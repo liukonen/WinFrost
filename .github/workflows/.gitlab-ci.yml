@@ -109,35 +109,19 @@ jobs:
           & $msbuild $env:SOLUTION_FILE -t:Rebuild -p:Configuration=$env:CONFIGURATION -p:Platform=x64 -p:DebugType=None -p:DebugSymbols=false -m
           & $msbuild $env:SOLUTION_FILE -t:Rebuild -p:Configuration=$env:CONFIGURATION -p:Platform=arm64 -p:DebugType=None -p:DebugSymbols=false -m
 
-      - name: Bundle CEF, zip, and generate per-zip SHA-256
+      - name: Bundle CEF and create portable ZIPs
         if: steps.bump.outputs.skip != 'true'
         shell: pwsh
         run: |
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
 
-          winget install --id 7zip.7zip -e --silent --accept-package-agreements --accept-source-agreements
-          $env:PATH += ";$env:ProgramFiles\7-Zip"
-
           $tag = "${{ steps.bump.outputs.tag }}"
           New-Item -ItemType Directory -Path "dist" -Force | Out-Null
 
-          # Locate 7-Zip for aggressive compression (falls back to Compress-Archive)
-          $sevenZip = $null
-          $cmd = Get-Command 7z.exe -ErrorAction SilentlyContinue
-          if ($cmd) {
-            $sevenZip = $cmd.Source
-          } else {
-            $candidate = "C:\Program Files\7-Zip\7z.exe"
-            if (Test-Path $candidate) { $sevenZip = $candidate }
-          }
-
-          # Pick extension based on whatever compression tool we found
-          $archiveExt = if ($sevenZip) { "7z" } else { "zip" }
-
           foreach ($arch in @("x64", "arm64")) {
             $outDir  = "winFrost/bin/$arch/$env:CONFIGURATION"
-            $zipName = "dist/winfrost-$arch-$tag.$archiveExt"
+            $zipName = "dist/winfrost-portable-$arch-$tag.zip"
             $shaName = "$zipName.sha256"
 
             if (-not (Test-Path "$outDir/winFrost.exe")) { throw "winFrost.exe not found in $outDir" }
@@ -157,23 +141,59 @@ jobs:
 
             if (Test-Path $zipName) { Remove-Item $zipName -Force }
 
-            if ($sevenZip) {
-              # Use 7-Zip with maximum compression (-mx=9)
-              $zipFull = [System.IO.Path]::GetFullPath($zipName)
-              Push-Location $outDir
-              try {
-                & $sevenZip a -t7z -mx=9 $zipFull "*" | Out-Null
-              } finally {
-                Pop-Location
-              }
-            } else {
-              # Fallback: zip with optimal compression
-              Compress-Archive -Path "$outDir\*" -DestinationPath $zipName -CompressionLevel Optimal
-            }
+            # Plain ZIP (no 7-Zip / .7z). This is the portable distribution.
+            Compress-Archive -Path "$outDir\*" -DestinationPath $zipName -CompressionLevel Optimal
 
             $baseZip = Split-Path $zipName -Leaf
             $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $baseZip" | Set-Content -Path $shaName -NoNewline
+          }
+
+      - name: Build MSI installer(s) with WiX
+        if: steps.bump.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          $tag = "${{ steps.bump.outputs.tag }}"
+
+          # WiX Toolset (candle.exe / light.exe / heat.exe) for MSI authoring
+          winget install --id wixtoolset.wix311 -e --silent --accept-package-agreements --accept-source-agreements | Out-Null
+          $candle = (Get-Command candle.exe -ErrorAction SilentlyContinue).Source
+          if (-not $candle) { throw "WiX candle.exe not found after installing WiX Toolset." }
+          $wixDir = Split-Path $candle -Parent
+          $heat  = Join-Path $wixDir "heat.exe"
+          $light = Join-Path $wixDir "light.exe"
+
+          $distDir = "dist"
+          New-Item -ItemType Directory -Path $distDir -Force | Out-Null
+
+          foreach ($arch in @("x64", "arm64")) {
+            $outDir  = "winFrost/bin/$arch/$env:CONFIGURATION"
+            $msiName = "$distDir/WinFrost-Setup-$arch-$tag.msi"
+            $wxsDir  = "$distDir/wix-$arch"
+            New-Item -ItemType Directory -Path $wxsDir -Force | Out-Null
+            $filesWxs = "$wxsDir/files.wxs"
+            $mainWxs  = "$wxsDir/main.wxs"
+
+            # Harvest every file from the build output into a WiX component group rooted at INSTALLFOLDER
+            & $heat dir $outDir -dr INSTALLFOLDER -cg ProductComponents -gg -g1 -srd -sfrag -out $filesWxs | Out-Null
+
+            # Use the repo WiX template (injects the release tag) and avoid a here-string in YAML
+            Copy-Item -Path "wix/WinFrost.wxs" -Destination $mainWxs -Force
+            (Get-Content -Path $mainWxs -Raw).Replace("__TAG__", $tag) | Set-Content -Path $mainWxs -NoNewline
+
+            Push-Location $wxsDir
+            try {
+              & $candle $mainWxs -out main.wixobj | Out-Null
+              & $light main.wixobj -out ([System.IO.Path]::GetFullPath($msiName)) -ext WixUtilExtension | Out-Null
+            } finally {
+              Pop-Location
+            }
+
+            $hash = (Get-FileHash -Path $msiName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $([System.IO.Path]::GetFileName($msiName))" | Set-Content -Path "$msiName.sha256" -NoNewline
           }
 
       - name: Commit version bump and push tag
@@ -204,11 +224,11 @@ jobs:
           name: WinFrost ${{ steps.bump.outputs.tag }}
           generate_release_notes: true
           files: |
-            dist/winfrost-x64-*.zip
-            dist/winfrost-x64-*.7z
-            dist/winfrost-x64-*.zip.sha256
-            dist/winfrost-x64-*.7z.sha256
-            dist/winfrost-arm64-*.zip
-            dist/winfrost-arm64-*.7z
-            dist/winfrost-arm64-*.zip.sha256
-            dist/winfrost-arm64-*.7z.sha256
+            dist/winfrost-portable-x64-*.zip
+            dist/winfrost-portable-x64-*.zip.sha256
+            dist/winfrost-portable-arm64-*.zip
+            dist/winfrost-portable-arm64-*.zip.sha256
+            dist/WinFrost-Setup-x64-*.msi
+            dist/WinFrost-Setup-x64-*.msi.sha256
+            dist/WinFrost-Setup-arm64-*.msi
+            dist/WinFrost-Setup-arm64-*.msi.sha256
