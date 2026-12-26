@@ -81,7 +81,7 @@ jobs:
           "latest_tag=$latestTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "skip=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-      - name: Restore & build x64 and arm64
+      - name: Restore & build x64
         if: steps.bump.outputs.skip != 'true'
         shell: pwsh
         run: |
@@ -97,7 +97,6 @@ jobs:
             & $msbuild $env:SOLUTION_FILE -t:Restore -p:Configuration=$env:CONFIGURATION
           }
           & $msbuild $env:SOLUTION_FILE -t:Rebuild -p:Configuration=$env:CONFIGURATION -p:Platform=x64 -p:DebugType=None -p:DebugSymbols=false -m
-          & $msbuild $env:SOLUTION_FILE -t:Rebuild -p:Configuration=$env:CONFIGURATION -p:Platform=arm64 -p:DebugType=None -p:DebugSymbols=false -m
 
       - name: Bundle CEF and create portable ZIPs
         if: steps.bump.outputs.skip != 'true'
@@ -108,7 +107,7 @@ jobs:
           $tag = "${{ steps.bump.outputs.tag }}"
           New-Item -ItemType Directory -Path "dist" -Force | Out-Null
 
-          foreach ($arch in @("x64", "arm64")) {
+          foreach ($arch in @("x64")) {
             $outDir  = "winFrost/bin/$arch/$env:CONFIGURATION"
             $zipName = "dist/winfrost-portable-$arch-$tag.zip"
             $shaName = "$zipName.sha256"
@@ -157,7 +156,7 @@ jobs:
           $distDir = "dist"
           New-Item -ItemType Directory -Path $distDir -Force | Out-Null
 
-          foreach ($arch in @("x64", "arm64")) {
+          foreach ($arch in @("x64")) {
             $outDir  = "winFrost/bin/$arch/$env:CONFIGURATION"
             $msiName = "$distDir/WinFrost-Setup-$arch-$tag.msi"
             $wxsDir  = "$distDir/wix-$arch"
@@ -210,9 +209,5 @@ jobs:
           files: |
             dist/winfrost-portable-x64-*.zip
             dist/winfrost-portable-x64-*.zip.sha256
-            dist/winfrost-portable-arm64-*.zip
-            dist/winfrost-portable-arm64-*.zip.sha256
             dist/WinFrost-Setup-x64-*.msi
             dist/WinFrost-Setup-x64-*.msi.sha256
-            dist/WinFrost-Setup-arm64-*.msi
-            dist/WinFrost-Setup-arm64-*.msi.sha256
