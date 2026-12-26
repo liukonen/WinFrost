@@ -4,10 +4,8 @@ on:
   push:
     branches:
       - main
-    # Do not rebuild when only the CI workflow file itself changes
     paths-ignore:
-      - '.github/workflows/.gitlab-ci.yml'
-  # Allow running the release build manually from the Actions tab
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -24,8 +22,6 @@ env:
 jobs:
   auto-release:
     runs-on: windows-latest
-    # If using a self-hosted Windows runner with VS Build Tools + CEF cache:
-    # runs-on: [self-hosted, windows]
 
     steps:
       - name: Checkout repository
@@ -48,29 +44,38 @@ jobs:
         run: |
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
+
           $headMsg = git log -1 --pretty=%B
           if ($headMsg -match '\[skip ci\]') {
             Write-Host "Skipping release bump commit."
             "skip=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 0
           }
+
           $latestTag = git tag -l "v[0-9]*.[0-9]*.[0-9]*" --sort=-v:refname | Select-Object -First 1
           if ($latestTag -match '^v(\d+)\.(\d+)\.(\d+)$') {
-            $major = [int]$Matches[1]; $minor = [int]$Matches[2]; $patch = [int]$Matches[3] + 1
+            $major = [int]$Matches[1]
+            $minor = [int]$Matches[2]
+            $patch = [int]$Matches[3] + 1
           } else {
-            $major = 0; $minor = 1; $patch = 0
+            $major = 0
+            $minor = 1
+            $patch = 0
           }
+
           $tag = "v$major.$minor.$patch"
           $asmVer = "$major.$minor.$patch.0"
           $infoVer = "$major.$minor.$patch"
+
           $versionFiles = @(
             "winFrost/Properties/AssemblyInfo.cs"
           )
+
           foreach ($file in $versionFiles) {
             if (-not (Test-Path $file)) { throw "Version file not found: $file" }
             $content = Get-Content -Path $file -Raw
-            $content = [regex]::Replace($content, 'AssemblyVersion\("[^"]*"\)',              "AssemblyVersion(`"$asmVer`")")
-            $content = [regex]::Replace($content, 'AssemblyFileVersion\("[^"]*"\)',          "AssemblyFileVersion(`"$asmVer`")")
+            $content = [regex]::Replace($content, 'AssemblyVersion\("[^"]*"\)', "AssemblyVersion(`"$asmVer`")")
+            $content = [regex]::Replace($content, 'AssemblyFileVersion\("[^"]*"\)', "AssemblyFileVersion(`"$asmVer`")")
             if ($content -notmatch 'AssemblyInformationalVersion') {
               $content = $content.TrimEnd() + "`r`n[assembly: AssemblyInformationalVersion(`"$infoVer`")]`r`n"
             } else {
@@ -78,6 +83,7 @@ jobs:
             }
             Set-Content -Path $file -Value $content -NoNewline
           }
+
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "latest_tag=$latestTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "skip=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
@@ -88,15 +94,18 @@ jobs:
         run: |
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
+
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
           if (-not $msbuild) { throw "MSBuild.exe not found on runner." }
+
           $nuget = Get-Command nuget.exe -ErrorAction SilentlyContinue
           if ($nuget) {
             & $nuget.Source restore $env:SOLUTION_FILE
           } else {
             & $msbuild $env:SOLUTION_FILE -t:Restore -p:Configuration=$env:CONFIGURATION
           }
+
           & $msbuild $env:SOLUTION_FILE -t:Rebuild -p:Configuration=$env:CONFIGURATION -p:Platform=x64 -p:DebugType=None -p:DebugSymbols=false -m
 
       - name: Bundle CEF and create portable ZIPs
@@ -105,34 +114,40 @@ jobs:
         run: |
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
+
           $tag = "${{ steps.bump.outputs.tag }}"
           if (-not $tag) { throw "Release tag is empty; cannot determine package names." }
-          New-Item -ItemType Directory -Path "dist" -Force | Out-Null
+
+          $repoRoot = (Get-Location).Path
+          $distDir  = Join-Path $repoRoot "dist"
+          New-Item -ItemType Directory -Path $distDir -Force | Out-Null
 
           foreach ($arch in @("x64")) {
-            $outDir  = "winFrost/bin/$arch/$env:CONFIGURATION"
-            $zipName = "dist/winfrost-portable-$arch-$tag.zip"
+            $outDir  = Join-Path $repoRoot "winFrost/bin/$arch/$env:CONFIGURATION"
+            $zipName = Join-Path $distDir "winfrost-portable-$arch-$tag.zip"
             $shaName = "$zipName.sha256"
 
-            if (-not (Test-Path "$outDir/winFrost.exe")) { throw "winFrost.exe not found in $outDir" }
+            if (-not (Test-Path (Join-Path $outDir "winFrost.exe"))) {
+              throw "winFrost.exe not found in $outDir"
+            }
 
-            $pkgRoot = Get-ChildItem -Path "packages" -Directory -Filter "chromiumembeddedframework.runtime.win-$arch.*" -ErrorAction SilentlyContinue |
+            $pkgRoot = Get-ChildItem -Path (Join-Path $repoRoot "packages") -Directory -Filter "chromiumembeddedframework.runtime.win-$arch.*" -ErrorAction SilentlyContinue |
               Sort-Object Name -Descending | Select-Object -First 1
             if ($pkgRoot) {
-              foreach ($dir in @("$($pkgRoot.FullName)\\runtimes\\win-$arch\\native", "$($pkgRoot.FullName)\\CEF\\win-$arch")) {
+              foreach ($dir in @(
+                (Join-Path $pkgRoot.FullName "runtimes/win-$arch/native"),
+                (Join-Path $pkgRoot.FullName "CEF/win-$arch")
+              )) {
                 if (Test-Path $dir) {
-                  Copy-Item -Path "$dir\\*" -Destination $outDir -Recurse -Force
+                  Copy-Item -Path (Join-Path $dir "*") -Destination $outDir -Recurse -Force
                 }
               }
             }
 
-            # Remove any generated PDB files to keep the archive minimal
             Get-ChildItem -Path $outDir -Filter *.pdb -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force
 
             if (Test-Path $zipName) { Remove-Item $zipName -Force }
-
-            # Plain ZIP (no 7-Zip / .7z). This is the portable distribution.
-            Compress-Archive -Path "$outDir\\*" -DestinationPath $zipName -CompressionLevel Optimal
+            Compress-Archive -Path (Join-Path $outDir "*") -DestinationPath $zipName -CompressionLevel Optimal
 
             $baseZip = Split-Path $zipName -Leaf
             $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -145,53 +160,51 @@ jobs:
         run: |
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
+
           $tag = "${{ steps.bump.outputs.tag }}"
           if (-not $tag) { throw "Release tag is empty; cannot determine package names." }
 
-          # WiX Toolset 3.14 is preinstalled on GitHub runners; candle.exe, heat.exe, light.exe are in PATH
           $candleCmd = Get-Command candle.exe -ErrorAction SilentlyContinue
           if (-not $candleCmd) { throw "WiX candle.exe not found on PATH." }
           $candle = $candleCmd.Source
           $wixDir = Split-Path $candle -Parent
-          $heat  = Join-Path $wixDir "heat.exe"
-          $light = Join-Path $wixDir "light.exe"
+          $heat   = Join-Path $wixDir "heat.exe"
+          $light  = Join-Path $wixDir "light.exe"
 
-          $distDir = "dist"
+          $repoRoot = (Get-Location).Path
+          $distDir  = Join-Path $repoRoot "dist"
           New-Item -ItemType Directory -Path $distDir -Force | Out-Null
 
           foreach ($arch in @("x64")) {
-            $outDir  = "winFrost/bin/$arch/$env:CONFIGURATION"
-            $msiName = "$distDir/WinFrost-Setup-$arch-$tag.msi"
-            $wxsDir  = "$distDir/wix-$arch"
+            $outDir     = Join-Path $repoRoot "winFrost/bin/$arch/$env:CONFIGURATION"
+            $msiName    = "WinFrost-Setup-$arch-$tag.msi"
+            $msiOutPath = Join-Path $distDir $msiName
+            $wxsDir     = Join-Path $distDir "wix-$arch"
             New-Item -ItemType Directory -Path $wxsDir -Force | Out-Null
-            $filesWxs = "$wxsDir/files.wxs"
-            $mainWxs  = "$wxsDir/main.wxs"
 
-            # Harvest every file from the build output into a WiX component group rooted at INSTALLFOLDER
-            & $heat dir $outDir -dr INSTALLFOLDER -cg ProductComponents -gg -g1 -srd -sfrag -out $filesWxs
+            $filesWxs = Join-Path $wxsDir "files.wxs"
+            $mainWxs  = Join-Path $wxsDir "main.wxs"
+
+            & $heat dir $outDir -dr INSTALLFOLDER -cg ProductComponents -gg -g1 -srd -sfrag -sreg -out $filesWxs
             if ($LASTEXITCODE -ne 0) { throw "heat.exe failed" }
 
-            # Use the repo WiX template (injects the release version, without the leading 'v')
             $msiVersion = $tag -replace '^v', ''
-            Copy-Item -Path "wix/WinFrost.wxs" -Destination $mainWxs -Force
+            Copy-Item -Path (Join-Path $repoRoot "wix/WinFrost.wxs") -Destination $mainWxs -Force
             (Get-Content -Path $mainWxs -Raw).Replace("__TAG__", $msiVersion) | Set-Content -Path $mainWxs -NoNewline
-
-            # Resolve the output path BEFORE Push-Location, otherwise light.exe
-            # writes the MSI relative to the wix working directory.
-            $msiOutPath = [System.IO.Path]::GetFullPath((Join-Path (Get-Location) $msiName))
 
             Push-Location $wxsDir
             try {
-              & $candle $mainWxs -out main.wixobj
+              & $candle -arch x64 $mainWxs $filesWxs -out "$wxsDir\"
               if ($LASTEXITCODE -ne 0) { throw "candle.exe failed" }
-              & $light main.wixobj -out $msiOutPath -ext WixUtilExtension
+
+              & $light (Join-Path $wxsDir "main.wixobj") (Join-Path $wxsDir "files.wixobj") -out $msiOutPath -ext WixUtilExtension -sice:ICE61
               if ($LASTEXITCODE -ne 0) { throw "light.exe failed" }
             } finally {
               Pop-Location
             }
 
-            $hash = (Get-FileHash -Path $msiName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $([System.IO.Path]::GetFileName($msiName))" | Set-Content -Path "$msiName.sha256" -NoNewline
+            $hash = (Get-FileHash -Path $msiOutPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $msiName" | Set-Content -Path "$msiOutPath.sha256" -NoNewline
           }
 
       - name: Commit version bump and push tag
@@ -200,12 +213,15 @@ jobs:
         run: |
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
+
           $tag = "${{ steps.bump.outputs.tag }}"
           $versionFiles = @(
             "winFrost/Properties/AssemblyInfo.cs"
           )
+
           git add -- $versionFiles
           git commit -m "chore(release): bump version to $tag [skip ci]"
+          git pull --rebase origin main
           git push origin "HEAD:main"
           git tag -a $tag -m "Release $tag"
           git push origin $tag
@@ -217,6 +233,7 @@ jobs:
           tag_name: ${{ steps.bump.outputs.tag }}
           name: WinFrost ${{ steps.bump.outputs.tag }}
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             dist/winfrost-portable-x64-*.zip
             dist/winfrost-portable-x64-*.zip.sha256
