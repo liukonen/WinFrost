@@ -10,16 +10,18 @@
 #endif
 
 [Setup]
-AppId={{7A3F1D9E-4B2C-4E8A-9F1D-6C5E2A8B0D34}
+AppId={{155cb3bb-600c-4651-8ccb-d578963d66d4}
 AppName=WinFrost
 AppVersion={#AppVersion}
 AppPublisher=WinFrost
 ; Per-user install directory — writable without elevation
 DefaultDirName={localappdata}\Programs\WinFrost
 DefaultGroupName=WinFrost
+PrivilegesRequired=lowest
 ; License agreement page — user must accept before continuing
 LicenseFile=license.txt
 SetupIconFile=winFrost\App.ico
+UninstallDisplayIcon={app}\winFrost.exe
 OutputDir=dist
 OutputBaseFilename=WinFrost-Setup
 Compression=lzma2
