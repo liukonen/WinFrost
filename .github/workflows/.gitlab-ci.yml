@@ -153,59 +153,46 @@ jobs:
             "$hash  $baseZip" | Set-Content -Path $shaName -NoNewline
           }
 
-      - name: Build MSI installer(s) with WiX
+      - name: Install Inno Setup and compile installer
         if: steps.bump.outputs.skip != 'true'
         shell: pwsh
         run: |
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
 
-          $tag = "${{ steps.bump.outputs.tag }}"
-          if (-not $tag) { throw "Release tag is empty; cannot determine package names." }
-
-          $candleCmd = Get-Command candle.exe -ErrorAction SilentlyContinue
-          if (-not $candleCmd) { throw "WiX candle.exe not found on PATH." }
-          $candle = $candleCmd.Source
-          $wixDir = Split-Path $candle -Parent
-          $heat   = Join-Path $wixDir "heat.exe"
-          $light  = Join-Path $wixDir "light.exe"
+          choco install innosetup -y --no-progress
 
           $repoRoot = (Get-Location).Path
-          $distDir  = Join-Path $repoRoot "dist"
+          $licenseSrc = @("license", "LICENSE", "LICENSE.txt", "LICENSE.md") |
+            ForEach-Object { Join-Path $repoRoot $_ } |
+            Where-Object { Test-Path $_ } |
+            Select-Object -First 1
+          if (-not $licenseSrc) { throw "License file not found in repository root." }
+          Copy-Item -Path $licenseSrc -Destination (Join-Path $repoRoot "license.txt") -Force
+
+          $tag = "${{ steps.bump.outputs.tag }}"
+          if (-not $tag) { throw "Release tag is empty; cannot determine package names." }
+          $version = $tag -replace '^v', ''
+
+          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $iscc = Get-ChildItem -Path "C:\Program Files (x86)\Inno Setup*","C:\Program Files\Inno Setup*" -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "Inno Setup ISCC.exe not found" }
+          $isccPath = if ($iscc.Source) { $iscc.Source } else { $iscc.FullName }
+
+          $distDir = Join-Path $repoRoot "dist"
           New-Item -ItemType Directory -Path $distDir -Force | Out-Null
 
-          foreach ($arch in @("x64")) {
-            $outDir      = Join-Path $repoRoot "winFrost/bin/$arch/$env:CONFIGURATION"
-            $msiName     = "WinFrost-Setup-$arch-$tag.msi"
-            $msiOutPath  = Join-Path $distDir $msiName
-            $wxsDir      = Join-Path $distDir "wix-$arch"
-            New-Item -ItemType Directory -Path $wxsDir -Force | Out-Null
+          $baseName = "WinFrost-Setup-x64-$tag"
+          & $isccPath /Qp /D"AppVersion=$version" /O"$distDir" /F"$baseName" (Join-Path $repoRoot "WinFrost.iss")
+          if ($LASTEXITCODE -ne 0) { throw "iscc.exe failed" }
 
-            $filesWxs    = Join-Path $wxsDir "files.wxs"
-            $mainWxs     = Join-Path $wxsDir "main.wxs"
-            $filesWixobj = Join-Path $wxsDir "files.wixobj"
-            $mainWixobj  = Join-Path $wxsDir "main.wixobj"
-
-            & $heat dir $outDir -dr INSTALLFOLDER -cg ProductComponents -gg -g1 -srd -sfrag -sreg -ag -out $filesWxs
-            if ($LASTEXITCODE -ne 0) { throw "heat.exe failed" }
-
-            $templatePath = Join-Path $repoRoot "wix/WinFrost.wxs"
-            if (-not (Test-Path $templatePath)) { throw "WiX template not found: $templatePath" }
-            $msiVersion = $tag -replace '^v', ''
-            (Get-Content -Path $templatePath -Raw).Replace("__TAG__", $msiVersion) | Set-Content -Path $mainWxs -NoNewline
-
-            & $candle -nologo -arch x64 -out $mainWixobj $mainWxs
-            if ($LASTEXITCODE -ne 0) { throw "candle.exe failed on main.wxs" }
-
-            & $candle -nologo -arch x64 -out $filesWixobj $filesWxs
-            if ($LASTEXITCODE -ne 0) { throw "candle.exe failed on files.wxs" }
-
-            & $light -nologo $mainWixobj $filesWixobj -out $msiOutPath -ext WixUtilExtension -sice:ICE61
-            if ($LASTEXITCODE -ne 0) { throw "light.exe failed" }
-
-            $hash = (Get-FileHash -Path $msiOutPath -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $msiName" | Set-Content -Path "$msiOutPath.sha256" -NoNewline
-          }
+          $exeName = "$baseName.exe"
+          $exePath = Join-Path $distDir $exeName
+          if (-not (Test-Path $exePath)) { throw "Setup exe not found at $exePath" }
+          $hash = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $exeName" | Set-Content -Path "$exePath.sha256" -NoNewline
 
       - name: Commit version bump and push tag
         if: steps.bump.outputs.skip != 'true'
@@ -221,8 +208,6 @@ jobs:
 
           git add -- $versionFiles
           git commit -m "chore(release): bump version to $tag [skip ci]"
-          git fetch origin main
-          git rebase origin/main
           git push origin "HEAD:main"
           git tag -a $tag -m "Release $tag"
           git push origin $tag
@@ -238,5 +223,5 @@ jobs:
           files: |
             dist/winfrost-portable-x64-*.zip
             dist/winfrost-portable-x64-*.zip.sha256
-            dist/WinFrost-Setup-x64-*.msi
-            dist/WinFrost-Setup-x64-*.msi.sha256
+            dist/WinFrost-Setup-x64-*.exe
+            dist/WinFrost-Setup-x64-*.exe.sha256
