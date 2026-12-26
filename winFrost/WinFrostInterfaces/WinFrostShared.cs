@@ -17,7 +17,7 @@ namespace WinFrostShared
     {
         // Per-user settings/config storage so the app never writes next to its
         // executable (read-only when installed to Program Files).
-        private const string UserConfigPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "winFrost", "WinFrost.settings.config");
+        private static readonly string UserConfigPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "winFrost", "WinFrost.settings.config");
         public static string GetTitle(string html)
         {
             if (html.IndexOf("<title>", 0, StringComparison.OrdinalIgnoreCase) >= 0)
