@@ -6,6 +6,7 @@ on:
       - main
     paths-ignore:
       - '.github/workflows/**'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
@@ -108,6 +109,7 @@ jobs:
           & $msbuild $env:SOLUTION_FILE -t:Build -p:Configuration=$env:CONFIGURATION -p:Platform=x64 -p:DebugType=None -p:DebugSymbols=false -m
 
       - name: Bundle CEF and create portable ZIPs
+        id: zip
         if: steps.bump.outputs.skip != 'true'
         shell: pwsh
         run: |
@@ -151,6 +153,14 @@ jobs:
             $baseZip = Split-Path $zipName -Leaf
             $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $baseZip" | Set-Content -Path $shaName -NoNewline
+
+            if ($arch -eq "x64") {
+              $version = $tag -replace '^v', ''
+              $zipUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$baseZip"
+              "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              "zip_url=$zipUrl"  | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              "sha256=$hash"     | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            }
           }
 
       - name: Install Inno Setup and compile installer
@@ -225,3 +235,58 @@ jobs:
             dist/winfrost-portable-x64-*.zip.sha256
             dist/WinFrost-Setup-x64-*.exe
             dist/WinFrost-Setup-x64-*.exe.sha256
+
+      - name: Stamp template & pack nupkg
+        if: steps.bump.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          $buildDir = Join-Path $env:RUNNER_TEMP 'choco-build'
+          Copy-Item -Path 'choco\winfrost.portable' -Destination $buildDir -Recurse -Force
+
+          $replacements = @{
+            '__VERSION__' = '${{ steps.zip.outputs.version }}'
+            '__ZIP_URL__' = '${{ steps.zip.outputs.zip_url }}'
+            '__SHA256__'  = '${{ steps.zip.outputs.sha256 }}'
+          }
+
+          Get-ChildItem -Path $buildDir -Include '*.nuspec','*.ps1' -Recurse | ForEach-Object {
+            $content = Get-Content $_.FullName -Raw
+            foreach ($key in $replacements.Keys) {
+              $content = $content.Replace($key, $replacements[$key])
+            }
+            Set-Content -Path $_.FullName -Value $content -NoNewline
+          }
+
+          Push-Location $buildDir
+          choco pack
+          Pop-Location
+
+      - name: Smoke-test local package
+        if: steps.bump.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          $buildDir = Join-Path $env:RUNNER_TEMP 'choco-build'
+          choco install winfrost.portable --source="$buildDir" -y
+          $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'WinFrost.lnk'
+          if (-not (Test-Path $shortcut)) { throw "Start Menu shortcut was not created!" }
+          choco uninstall winfrost.portable -y
+
+      - name: Push to Chocolatey
+        if: steps.bump.outputs.skip != 'true'
+        shell: pwsh
+        env:
+          CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          $buildDir = Join-Path $env:RUNNER_TEMP 'choco-build'
+          $nupkg = Join-Path $buildDir "winfrost.portable.${{ steps.zip.outputs.version }}.nupkg"
+          choco apikey --key $env:CHOCO_API_KEY --source "https://push.chocolatey.org/" --yes
+          choco push $nupkg --source "https://push.chocolatey.org/"

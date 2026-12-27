@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>winfrost.portable</id>
+    <version>__VERSION__</version>
+    <title>WinFrost (Portable)</title>
+    <authors>Luke Liukonen</authors>
+    <owners>liukonen</owners>
+    <licenseUrl>https://github.com/liukonen/WinFrost/blob/main/LICENSE</licenseUrl>
+    <projectUrl>https://github.com/liukonen/WinFrost</projectUrl>
+    <projectSourceUrl>https://github.com/liukonen/WinFrost</projectSourceUrl>
+    <bugTrackerUrl>https://github.com/liukonen/WinFrost/issues</bugTrackerUrl>
+    <releaseNotes>https://github.com/liukonen/WinFrost/releases/tag/v__VERSION__</releaseNotes>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <description>Lightweight WebView2-based Windows desktop host (x64 portable archive with Start Menu shortcut).</description>
+    <summary>Lightweight WebView2-based Windows desktop host.</summary>
+    <tags>winfrost webview2 browser portable windows</tags>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

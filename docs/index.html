@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WinFrost — Less browser. More app.</title>
+  <meta name="description" content="Turn web apps into lightweight Windows apps without bundling Chromium. 400 KB portable zip, 2.4 MB installer, powered by OS WebView2 Evergreen." />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Inter, IBM Plex Sans & JetBrains Mono for terminal/browser precision -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              950: '#000000',
+              900: '#0a0a0c',
+              850: '#111114',
+              800: '#16161a',
+            },
+          },
+          letterSpacing: {
+            tightest: '-0.04em',
+            tighter: '-0.03em',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #000000;
+      color: #f5f5f7;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Subtle ambient radial light behind hero */
+    .hero-ambient {
+      background: radial-gradient(
+        circle 520px at 50% 0%,
+        rgba(56, 189, 248, 0.14),
+        rgba(99, 102, 241, 0.05) 45%,
+        transparent 75%
+      );
+    }
+
+    /* Apple-style headline gradient */
+    .apple-gradient-text {
+      background: linear-gradient(180deg, #ffffff 0%, #c8cdd6 55%, #7f8694 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Frosted glass card with 1px hairline border */
+    .bento-card {
+      background: rgba(17, 17, 20, 0.72);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: border-color 0.25s ease, transform 0.25s ease, background-color 0.25s ease;
+    }
+
+    .bento-card:hover {
+      border-color: rgba(255, 255, 255, 0.18);
+      background: rgba(22, 22, 26, 0.84);
+    }
+
+    /* Frosted glass navigation */
+    .glass-nav {
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Sliding pill indicator for x64 / ARM64 toggle */
+    .segmented-control {
+      position: relative;
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 3px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .segmented-indicator {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: calc(50% - 3px);
+      height: calc(100% - 6px);
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.14);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    /* Smooth horizontal bars */
+    .footprint-bar {
+      transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Flat, borderless WinForms-style dark app frame (no address bar) */
+    .app-frame-surface {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.11), transparent 55%),
+        linear-gradient(180deg, rgba(16, 18, 24, 0.97) 0%, rgba(7, 8, 11, 0.99) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow:
+        0 32px 90px -24px rgba(0, 0, 0, 0.95),
+        0 0 0 1px rgba(0, 0, 0, 0.6),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* Windows 11 native caption buttons (Minimize / Maximize / Close) */
+    .win-caption-btn {
+      width: 46px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #a3a3a3;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .win-caption-btn:hover {
+      background-color: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+    .win-caption-btn.win-close:hover {
+      background-color: #c42b1c;
+      color: #ffffff;
+    }
+
+    /* Ghostty-inspired icy cyan ASCII surface */
+    .ascii-stage {
+      background:
+        radial-gradient(ellipse 68% 58% at 50% 50%, rgba(34, 211, 238, 0.12), rgba(56, 189, 248, 0.04) 45%, transparent 78%),
+        linear-gradient(180deg, #06080c 0%, #030406 100%);
+    }
+
+    .ascii-output {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: linear-gradient(180deg, #e0f2fe 0%, #38bdf8 38%, #22d3ee 68%, #0e7490 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.32));
+      line-height: 1.08;
+      letter-spacing: 0.06em;
+      user-select: none;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+  </style>
+</head>
+<body class="bg-black text-[#f5f5f7] selection:bg-sky-500/30 selection:text-sky-100 overflow-x-hidden">
+
+  <!-- Ambient radial glow -->
+  <div class="fixed inset-x-0 top-0 h-[620px] hero-ambient pointer-events-none -z-10"></div>
+
+  <!-- 1. Frosted Glass Sticky Navigation -->
+  <header class="sticky top-0 z-50 glass-nav">
+    <div class="max-w-5xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between">
+      <!-- Brand -->
+      <a href="#overview" class="flex items-center gap-2.5 group focus:outline-none">
+        <span class="w-6 h-6 rounded-md bg-white/10 border border-white/15 flex items-center justify-center group-hover:border-sky-400/50 transition-colors">
+          <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="2" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="22" y2="12" />
+            <path d="m19 15-3-3 3-3" />
+            <path d="m5 9 3 3-3 3" />
+            <path d="m15 5-3 3-3-3" />
+            <path d="m9 19 3-3 3 3" />
+          </svg>
+        </span>
+        <span class="text-sm font-semibold tracking-tight text-white">WinFrost</span>
+      </a>
+
+      <!-- Center Nav Links -->
+      <nav class="hidden sm:flex items-center gap-7 text-xs font-medium text-neutral-400" aria-label="Primary navigation">
+        <a href="#overview" class="hover:text-white transition-colors">Overview</a>
+        <a href="#footprint" class="hover:text-white transition-colors">Footprint</a>
+        <a href="#install" class="hover:text-white transition-colors">Install</a>
+        <a href="#verify" class="hover:text-white transition-colors">Verify</a>
+      </nav>
+
+      <!-- Right Action -->
+      <a href="https://github.com/liukonen/WinFrost" target="_blank" rel="noopener noreferrer"
+         class="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-300 hover:text-white px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 transition-all">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+        </svg>
+        GitHub
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <!-- 2. Dramatic Apple-Style Hero Section + 3D WinForms Stage -->
+    <section id="overview" class="pt-20 pb-20 sm:pt-28 sm:pb-24 px-5 sm:px-8">
+      <div class="max-w-5xl mx-auto text-center">
+        <!-- Headline -->
+        <h1 class="text-5xl sm:text-7xl font-semibold tracking-tightest leading-[1.04] apple-gradient-text">
+          Less browser.<br />More app.
+        </h1>
+
+        <!-- Subtitle -->
+        <p class="mt-6 text-base sm:text-xl text-neutral-400 font-normal max-w-2xl mx-auto leading-relaxed tracking-tight">
+          Open-source Windows x64 shell by <span class="text-neutral-200 font-medium">liukonen</span> that hosts web apps and unpacked extensions on .NET Framework 4.8 and WebView2 Evergreen—without bundling Chromium.
+        </p>
+
+        <!-- Primary & Secondary CTAs -->
+        <div class="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+          <a href="https://github.com/liukonen/WinFrost/releases/latest/download/winfrost-x64-1.0.0.zip" target="_blank" rel="noopener noreferrer"
+             class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-white text-black hover:bg-neutral-200 text-sm font-medium transition-colors">
+            Download Portable (.zip · ~400 KB)
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14" />
+              <path d="m19 12-7 7-7-7" />
+            </svg>
+          </a>
+          <button type="button" onclick="copyText('choco install winfrost.portable', this)"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-white text-xs sm:text-sm font-mono transition-colors">
+            <span class="text-sky-400">PS&gt;</span>
+            <span>choco install winfrost.portable</span>
+          </button>
+        </div>
+
+        <!-- Subtle Pill Badges -->
+        <div class="mt-8 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-2 px-4 py-2 rounded-full bg-white/[0.03] border border-white/[0.08] text-xs font-medium text-neutral-400">
+          <span>Windows x64 Only</span>
+          <span class="text-neutral-700">&bull;</span>
+          <span>No Address Bar</span>
+          <span class="text-neutral-700">&bull;</span>
+          <span>~400 KB Portable</span>
+          <span class="text-neutral-700">&bull;</span>
+          <span>WebView2 Evergreen</span>
+          <span class="text-neutral-700">&bull;</span>
+          <span>.NET Framework 4.8</span>
+        </div>
+      </div>
+
+      <!-- Ghostty-Inspired Authentic Windows 11 Dark-Mode Centerpiece Window -->
+      <div class="max-w-4xl mx-auto mt-12">
+        <div class="app-frame-surface rounded-xl overflow-hidden">
+          <!-- Authentic Windows 11 Titlebar (App Icon + Title on left, ─ □ ✕ on right, NO address bar) -->
+          <div class="flex items-center justify-between pl-3.5 pr-0 h-9 border-b border-white/[0.08] bg-[#0e1014]/95">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-4 h-4 rounded-[4px] bg-sky-400/15 border border-sky-400/30 flex items-center justify-center shrink-0">
+                <svg class="w-2.5 h-2.5 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="12" y1="2" x2="12" y2="22" />
+                  <line x1="2" y1="12" x2="22" y2="12" />
+                  <path d="m18 15-3-3 3-3" />
+                  <path d="m6 9 3 3-3 3" />
+                </svg>
+              </span>
+              <span class="text-xs font-medium text-neutral-200 truncate">WinFrost — x64</span>
+            </div>
+
+            <!-- Native Windows 11 Caption Controls -->
+            <div class="flex items-center shrink-0" aria-hidden="true">
+              <span class="win-caption-btn">
+                <svg class="w-2.5 h-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2">
+                  <line x1="1.5" y1="6" x2="10.5" y2="6" />
+                </svg>
+              </span>
+              <span class="win-caption-btn">
+                <svg class="w-2.5 h-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1">
+                  <rect x="2" y="2" width="8" height="8" rx="0.5" />
+                </svg>
+              </span>
+              <span class="win-caption-btn win-close">
+                <svg class="w-2.5 h-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2">
+                  <line x1="2" y1="2" x2="10" y2="10" />
+                  <line x1="10" y1="2" x2="2" y2="10" />
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <!-- Lightweight View Mode Strip inside Window Frame -->
+          <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2 border-b border-white/[0.06] bg-black/50">
+            <div class="inline-flex items-center gap-1" role="tablist" aria-label="WinFrost window view">
+              <button type="button" data-frame-tab="animation" role="tab" aria-selected="true"
+                      class="frame-tab px-3 py-1 rounded-full text-xs font-medium bg-sky-400/20 text-sky-200 border border-sky-400/30 transition-all">
+                Live Animation
+              </button>
+              <button type="button" data-frame-tab="specs" role="tab" aria-selected="false"
+                      class="frame-tab px-3 py-1 rounded-full text-xs font-medium text-neutral-400 hover:text-white border border-transparent transition-all">
+                Specs / Runtime
+              </button>
+              <button type="button" data-frame-tab="install" role="tab" aria-selected="false"
+                      class="frame-tab px-3 py-1 rounded-full text-xs font-medium text-neutral-400 hover:text-white border border-transparent transition-all">
+                Install
+              </button>
+            </div>
+
+            <button type="button" id="ascii-toggle-btn"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono text-neutral-400 hover:text-white bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] transition-all">
+              <span id="ascii-status-dot" class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+              <span id="ascii-toggle-label">Pause</span>
+            </button>
+          </div>
+
+          <!-- Panel 1: Ghostty-Style Looping ASCII Frost Crystal Animation -->
+          <div id="frame-panel-animation" class="frame-panel ascii-stage relative px-4 py-10 sm:py-12 flex flex-col items-center justify-center min-h-[340px] sm:min-h-[400px]">
+            <pre id="ascii-canvas" aria-label="Rotating ASCII frost crystal animation" class="ascii-output text-[9px] sm:text-[11px] md:text-[12px] text-center overflow-hidden whitespace-pre"></pre>
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] font-mono text-neutral-500">
+              <span class="text-sky-400/90">WinFrost</span>
+              <span>&middot;</span>
+              <span>~400 KB x64</span>
+              <span>&middot;</span>
+              <span>Zero Address Bar</span>
+              <span>&middot;</span>
+              <span>WebView2 Evergreen</span>
+            </div>
+          </div>
+
+          <!-- Panel 2: Specs / Runtime -->
+          <div id="frame-panel-specs" class="frame-panel hidden p-6 sm:p-8 bg-black/45">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+              <div class="rounded-2xl bg-black/60 border border-white/[0.08] p-5 space-y-2.5">
+                <div class="flex items-center justify-between text-neutral-500 pb-2 border-b border-white/[0.06]">
+                  <span>host.runtime</span>
+                  <span class="text-sky-400">net48-x64</span>
+                </div>
+                <div class="text-neutral-300"><span class="text-sky-400">platform</span>: <span class="text-neutral-200">"Windows 10 / 11 (x64)"</span></div>
+                <div class="text-neutral-300"><span class="text-sky-400">engine</span>: <span class="text-neutral-200">"WebView2 Evergreen"</span></div>
+                <div class="text-neutral-300"><span class="text-sky-400">addressBar</span>: <span class="text-emerald-300">false</span></div>
+                <div class="text-neutral-300"><span class="text-sky-400">bundledCEF</span>: <span class="text-emerald-300">0 MB</span></div>
+              </div>
+
+              <div class="rounded-2xl bg-black/60 border border-white/[0.08] p-5 space-y-2.5">
+                <div class="flex items-center justify-between text-neutral-500 pb-2 border-b border-white/[0.06]">
+                  <span>artifact.sizes</span>
+                  <span class="text-cyan-400">unsigned</span>
+                </div>
+                <div class="text-neutral-300"><span class="text-cyan-400">portableZip</span>: <span class="text-neutral-200">"~400 KB"</span></div>
+                <div class="text-neutral-300"><span class="text-cyan-400">installer</span>: <span class="text-neutral-200">"2.4 MB"</span></div>
+                <div class="text-neutral-300"><span class="text-cyan-400">checksum</span>: <span class="text-neutral-200">"SHA-256 sidecar"</span></div>
+                <div class="text-neutral-300"><span class="text-cyan-400">shortcut</span>: <span class="text-neutral-200">"Start Menu (CommonPrograms)"</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 3: Quick Install Inside Window -->
+          <div id="frame-panel-install" class="frame-panel hidden p-6 sm:p-8 font-mono text-xs space-y-3 bg-black/50">
+            <div class="text-neutral-500"># Install WinFrost portable x64 via Chocolatey (creates CLI shim + Start Menu shortcut)</div>
+            <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-black/80 border border-white/[0.08]">
+              <span class="text-neutral-200 truncate"><span class="text-sky-400">PS&gt;</span> choco install winfrost.portable</span>
+              <button type="button" onclick="copyText('choco install winfrost.portable', this)"
+                      class="shrink-0 px-3 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-[11px] font-sans font-medium text-white transition-all">
+                Copy
+              </button>
+            </div>
+            <div class="pt-1 space-y-1.5 text-[11px]">
+              <div class="text-emerald-300">[OK] Downloaded winfrost-x64-1.0.0.zip (~400 KB)</div>
+              <div class="text-emerald-300">[OK] Verified SHA-256 against release sidecar</div>
+              <div class="text-sky-300">[OK] Created Start Menu shortcut: WinFrost.lnk</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Bento Grid: Core Architecture -->
+    <section class="py-16 sm:py-24 px-5 sm:px-8 border-t border-white/[0.06]">
+      <div class="max-w-5xl mx-auto">
+        <div class="mb-12">
+          <h2 class="text-3xl sm:text-4xl font-semibold tracking-tighter text-white">Engineered to disappear.</h2>
+          <p class="mt-3 text-neutral-400 text-base sm:text-lg max-w-xl">
+            A minimal x64 shell designed around the runtime Windows already maintains.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Card 1: Portable ZIP + Start Menu Shortcut -->
+          <div class="bento-card rounded-3xl p-7 flex flex-col justify-between min-h-[210px]">
+            <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Portable ZIP</span>
+            <div class="mt-8">
+              <h3 class="text-xl font-semibold tracking-tight text-white">Start Menu Shortcut</h3>
+              <p class="mt-2 text-sm text-neutral-400 leading-relaxed">
+                400 KB x64 archive unpacks cleanly, adds a Start Menu shortcut via Chocolatey, and removes it on uninstall.
+              </p>
+            </div>
+          </div>
+
+          <!-- Card 2: System-Coupled Runtime -->
+          <div class="bento-card rounded-3xl p-7 flex flex-col justify-between min-h-[210px]">
+            <span class="text-xs font-mono uppercase tracking-wider text-sky-400">Runtime</span>
+            <div class="mt-8">
+              <h3 class="text-xl font-semibold tracking-tight text-white">System-Coupled Runtime</h3>
+              <p class="mt-2 text-sm text-neutral-400 leading-relaxed">
+                Built on .NET Framework 4.8 and WebView2 Evergreen so Windows handles security patches instead of 200 MB bundles.
+              </p>
+            </div>
+          </div>
+
+          <!-- Card 3: Chocolatey Ready -->
+          <div class="bento-card rounded-3xl p-7 flex flex-col justify-between min-h-[210px]">
+            <span class="text-xs font-mono uppercase tracking-wider text-indigo-400">Distribution</span>
+            <div class="mt-8">
+              <h3 class="text-xl font-semibold tracking-tight text-white">Chocolatey Ready</h3>
+              <p class="mt-2 text-sm text-neutral-400 leading-relaxed">
+                Wired for <code class="font-mono text-xs text-neutral-300">winfrost.portable</code> with checksum verification and automated release packaging.
+              </p>
+            </div>
+          </div>
+
+          <!-- Card 4: Zero Address Bar (Full Span) -->
+          <div class="md:col-span-3 bento-card rounded-3xl p-7 sm:p-9 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div>
+              <span class="text-xs font-mono uppercase tracking-wider text-amber-300">Interface</span>
+              <h3 class="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-white">Zero Address Bar.</h3>
+              <p class="mt-2 text-sm sm:text-base text-neutral-400 leading-relaxed max-w-2xl">
+                Pinned strictly to your single-site app surface—no URL bar, no browser tabs, and no secondary chrome competing with the workspace.
+              </p>
+            </div>
+            <span class="self-start sm:self-center shrink-0 px-3.5 py-1.5 rounded-full text-xs font-mono bg-white/[0.05] border border-white/10 text-neutral-300">
+              x64 · SHA-256 Verified
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Honest Visual Footprint Comparison -->
+    <section id="footprint" class="py-16 sm:py-24 px-5 sm:px-8 border-t border-white/[0.06]">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+          <div>
+            <h2 class="text-3xl sm:text-4xl font-semibold tracking-tighter text-white">Footprint comparison.</h2>
+            <p class="mt-3 text-neutral-400 text-base max-w-xl">
+              Download size for x64 builds against our original CEF release and a typical single-site Electron app.
+            </p>
+          </div>
+          <span class="text-xs font-mono text-neutral-500">Lower is better (MB)</span>
+        </div>
+
+        <div class="bento-card rounded-3xl p-6 sm:p-9 space-y-7">
+          <!-- Bar 1: Original WinFrost (CEF) -->
+          <div>
+            <div class="flex items-baseline justify-between mb-2">
+              <span class="text-sm font-medium text-neutral-300">Original WinFrost <span class="text-neutral-500 font-normal">(Bundled CEF)</span></span>
+              <span class="text-sm font-mono text-neutral-400">~200 MB</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-white/[0.06] overflow-hidden">
+              <div class="footprint-bar h-full rounded-full bg-neutral-600" style="width: 100%;"></div>
+            </div>
+          </div>
+
+          <!-- Bar 2: Typical Single-Site Electron App -->
+          <div>
+            <div class="flex items-baseline justify-between mb-2">
+              <span class="text-sm font-medium text-neutral-300">Typical Electron App <span class="text-neutral-500 font-normal">(Chromium + Node.js)</span></span>
+              <span class="text-sm font-mono text-neutral-400">~150 MB</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-white/[0.06] overflow-hidden">
+              <div class="footprint-bar h-full rounded-full bg-neutral-500" style="width: 75%;"></div>
+            </div>
+          </div>
+
+          <!-- Bar 3: WinFrost x64 Installer -->
+          <div>
+            <div class="flex items-baseline justify-between mb-2">
+              <span class="text-sm font-medium text-white">WinFrost x64 Installer</span>
+              <span class="text-sm font-mono text-sky-300">2.4 MB</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-white/[0.06] overflow-hidden">
+              <div class="footprint-bar h-full rounded-full bg-sky-400/80" style="width: 1.8%; min-width: 10px;"></div>
+            </div>
+          </div>
+
+          <!-- Bar 4: WinFrost x64 Portable Zip -->
+          <div>
+            <div class="flex items-baseline justify-between mb-2">
+              <span class="text-sm font-medium text-white">WinFrost x64 Portable Zip</span>
+              <span class="text-sm font-mono text-sky-400">400 KB <span class="text-neutral-500 font-normal">(0.4 MB)</span></span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-white/[0.06] overflow-hidden">
+              <div class="footprint-bar h-full rounded-full bg-sky-400" style="width: 0.6%; min-width: 6px;"></div>
+            </div>
+          </div>
+
+          <!-- Honest footnote -->
+          <p class="pt-4 border-t border-white/[0.06] text-xs text-neutral-500 leading-relaxed">
+            * WinFrost relies on the shared Microsoft Edge WebView2 Evergreen Runtime already included on Windows 11 (and deployed via a lightweight OS bootstrapper on older Windows 10 systems).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Install Section (x64 Only · Chocolatey + Portable ZIP) -->
+    <section id="install" class="py-16 sm:py-24 px-5 sm:px-8 border-t border-white/[0.06]">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10">
+          <div>
+            <h2 class="text-3xl sm:text-4xl font-semibold tracking-tighter text-white">Install WinFrost.</h2>
+            <p class="mt-3 text-neutral-400 text-base">
+              x64 builds targeting .NET Framework 4.8 on Windows 10 and Windows 11.
+            </p>
+          </div>
+          <span class="self-start sm:self-auto px-3.5 py-1.5 rounded-full text-xs font-mono bg-white/[0.05] border border-white/10 text-neutral-300">
+            x64 · .NET Framework 4.8
+          </span>
+        </div>
+
+        <!-- 2-Column Glass Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Chocolatey -->
+          <div class="bento-card rounded-3xl p-7 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-semibold text-white">Chocolatey</h3>
+                <span class="text-xs font-mono text-sky-400">Start Menu Shortcut</span>
+              </div>
+              <p class="text-sm text-neutral-400 leading-relaxed">
+                Unpacks the x64 portable zip, creates CLI shims, adds a Start Menu shortcut, and cleans it up on uninstall.
+              </p>
+            </div>
+            <div class="mt-6 flex items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-black/70 border border-white/[0.08]">
+              <code class="font-mono text-xs text-neutral-200 truncate">choco install winfrost.portable -y</code>
+              <button type="button" onclick="copyText('choco install winfrost.portable -y', this)"
+                      class="shrink-0 px-3 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-xs font-medium text-white transition-all">
+                Copy
+              </button>
+            </div>
+          </div>
+
+          <!-- Portable Zip -->
+          <div class="bento-card rounded-3xl p-7 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-semibold text-white">Portable Zip</h3>
+                <span class="text-xs font-mono text-emerald-400">~400 KB</span>
+              </div>
+              <p class="text-sm text-neutral-400 leading-relaxed">
+                Direct x64 archive with zero installer overhead. The 2.4 MB installer is also available on GitHub Releases.
+              </p>
+              <p class="mt-3 font-mono text-xs text-neutral-500 truncate">
+                winfrost-x64-1.0.0.zip
+              </p>
+            </div>
+            <a href="https://github.com/liukonen/WinFrost/releases/latest/download/winfrost-x64-1.0.0.zip" target="_blank" rel="noopener noreferrer"
+               class="mt-6 inline-flex items-center justify-center gap-2 w-full py-3 rounded-full bg-white text-black hover:bg-neutral-200 text-xs font-medium transition-colors">
+              Download x64 ZIP
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Minimalist Verify & Integrity Section -->
+    <section id="verify" class="py-16 sm:py-24 px-5 sm:px-8 border-t border-white/[0.06]">
+      <div class="max-w-5xl mx-auto">
+        <div class="bento-card rounded-3xl p-7 sm:p-10">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">Verify integrity.</h2>
+            <span class="self-start sm:self-auto px-3 py-1 rounded-full text-[11px] font-mono bg-white/[0.05] border border-white/10 text-neutral-400">
+              SHA-256 Sidecars
+            </span>
+          </div>
+          <p class="text-sm text-neutral-400 leading-relaxed max-w-2xl">
+            Binaries are currently unsigned. Match the PowerShell hash output against the <code class="font-mono text-xs text-neutral-300">.sha256</code> sidecar published alongside the release in <code class="font-mono text-xs text-neutral-300">liukonen/WinFrost</code>.
+          </p>
+
+          <div class="mt-6 flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-black/80 border border-white/[0.08]">
+            <code id="hash-cmd" class="font-mono text-xs sm:text-sm text-sky-300 overflow-x-auto whitespace-nowrap">Get-FileHash .\winfrost-x64-1.0.0.zip -Algorithm SHA256</code>
+            <button type="button" onclick="copyText(document.getElementById('hash-cmd').textContent, this)"
+                    class="shrink-0 px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-xs font-medium text-white transition-all">
+              Copy
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 7. Clean Single-Row Footer -->
+  <footer class="border-t border-white/[0.07] bg-[#050507] py-8 px-5 sm:px-8">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+        <span class="font-medium text-neutral-300">WinFrost</span>
+        <span>&middot;</span>
+        <span class="font-mono">LukeLiukonen.WinFrost</span>
+        <span>&middot;</span>
+        <span>x64</span>
+      </div>
+      <div class="flex items-center gap-6">
+        <a href="https://github.com/liukonen/WinFrost" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">GitHub</a>
+        <a href="https://github.com/liukonen/WinFrost/releases" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">Releases</a>
+        <a href="https://github.com/liukonen/WinFrost/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">License</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Interactive JavaScript -->
+  <script>
+    /**
+     * Copies text to clipboard using document.execCommand for iframe compatibility,
+     * and briefly animates the button label to "Copied!".
+     */
+    function copyText(text, buttonEl) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        document.execCommand('copy');
+        const original = buttonEl.textContent;
+        buttonEl.textContent = 'Copied!';
+        buttonEl.classList.add('bg-emerald-500/20', 'text-emerald-300');
+        buttonEl.classList.remove('bg-white/[0.08]', 'text-white');
+
+        setTimeout(() => {
+          buttonEl.textContent = original;
+          buttonEl.classList.remove('bg-emerald-500/20', 'text-emerald-300');
+          buttonEl.classList.add('bg-white/[0.08]', 'text-white');
+        }, 1600);
+      } catch (err) {
+        console.error('Copy failed:', err);
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    // Switcher tabs for the Windows 11 app frame (Live Animation / Specs / Install)
+    (function initFrameTabs() {
+      const tabs = Array.from(document.querySelectorAll('.frame-tab'));
+      const panels = {
+        animation: document.getElementById('frame-panel-animation'),
+        specs: document.getElementById('frame-panel-specs'),
+        install: document.getElementById('frame-panel-install')
+      };
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const key = tab.dataset.frameTab;
+
+          tabs.forEach((btn) => {
+            const active = btn === tab;
+            btn.setAttribute('aria-selected', String(active));
+            btn.className = active
+              ? 'frame-tab px-3 py-1 rounded-full text-xs font-medium bg-sky-400/20 text-sky-200 border border-sky-400/30 transition-all'
+              : 'frame-tab px-3 py-1 rounded-full text-xs font-medium text-neutral-400 hover:text-white border border-transparent transition-all';
+          });
+
+          Object.entries(panels).forEach(([panelKey, el]) => {
+            if (!el) return;
+            el.classList.toggle('hidden', panelKey !== key);
+          });
+        });
+      });
+    })();
+
+    // Ghostty-inspired looping 3D-projected ASCII frost crystal / snowflake animation
+    (function initAsciiFrost() {
+      const pre = document.getElementById('ascii-canvas');
+      const toggleBtn = document.getElementById('ascii-toggle-btn');
+      const toggleLabel = document.getElementById('ascii-toggle-label');
+      const statusDot = document.getElementById('ascii-status-dot');
+      if (!pre) return;
+
+      const W = 58;
+      const H = 22;
+      const RAMP = ' .·:+*#%@';
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      let running = !prefersReduced;
+      let t = 0.65;
+      let rafId = null;
+
+      function syncButtonUI() {
+        if (!toggleLabel || !statusDot) return;
+        toggleLabel.textContent = running ? 'Pause' : 'Play';
+        statusDot.className = running
+          ? 'w-1.5 h-1.5 rounded-full bg-cyan-400'
+          : 'w-1.5 h-1.5 rounded-full bg-neutral-500';
+      }
+
+      // Generate sample 3D points for a 6-armed frost crystal + delicate side barbs + inner ring
+      const points = [];
+      const arms = 6;
+      for (let a = 0; a < arms; a++) {
+        const baseAngle = (a * Math.PI * 2) / arms;
+        // Main radial spine
+        for (let r = 0.14; r <= 1.0; r += 0.045) {
+          points.push([Math.cos(baseAngle) * r, Math.sin(baseAngle) * r, 0, 1.0 - r * 0.2]);
+          // Subtle crystalline thickness
+          points.push([Math.cos(baseAngle) * r, Math.sin(baseAngle) * r, 0.045, 0.7]);
+          points.push([Math.cos(baseAngle) * r, Math.sin(baseAngle) * r, -0.045, 0.7]);
+        }
+        // V-shaped crystal barbs along each arm
+        [0.42, 0.68, 0.86].forEach((branchR, idx) => {
+          const branchLen = idx === 1 ? 0.30 : 0.20;
+          [-1, 1].forEach((side) => {
+            const branchAngle = baseAngle + side * (Math.PI / 3.1);
+            for (let b = 0.04; b <= branchLen; b += 0.048) {
+              const px = Math.cos(baseAngle) * branchR + Math.cos(branchAngle) * b;
+              const py = Math.sin(baseAngle) * branchR + Math.sin(branchAngle) * b;
+              points.push([px, py, 0, 0.85]);
+            }
+          });
+        });
+      }
+
+      // Inner hexagonal frost halo
+      for (let i = 0; i < arms; i++) {
+        const a0 = (i * Math.PI * 2) / arms;
+        const a1 = ((i + 1) * Math.PI * 2) / arms;
+        const r = 0.28;
+        for (let s = 0; s <= 1; s += 0.18) {
+          points.push([
+            Math.cos(a0) * r * (1 - s) + Math.cos(a1) * r * s,
+            Math.sin(a0) * r * (1 - s) + Math.sin(a1) * r * s,
+            0.03 * Math.sin(s * Math.PI),
+            0.9
+          ]);
+        }
+      }
+
+      function renderFrame(time) {
+        const buffer = new Float32Array(W * H);
+        const zBuf = new Float32Array(W * H).fill(-99);
+
+        const rotY = time * 0.75;
+        const rotX = Math.sin(time * 0.48) * 0.46;
+        const floatY = Math.sin(time * 0.9) * 0.06;
+
+        const cosY = Math.cos(rotY);
+        const sinY = Math.sin(rotY);
+        const cosX = Math.cos(rotX);
+        const sinX = Math.sin(rotX);
+
+        for (let i = 0; i < points.length; i++) {
+          const [px, py, pz, weight] = points[i];
+
+          // Rotate around Y then X
+          const x1 = px * cosY - pz * sinY;
+          const z1 = px * sinY + pz * cosY;
+          const y2 = py * cosX - z1 * sinX + floatY;
+          const z2 = py * sinX + z1 * cosX;
+
+          const perspective = 2.6 / (2.9 + z2);
+          const sx = Math.round(W / 2 + x1 * perspective * 19);
+          const sy = Math.round(H / 2 + y2 * perspective * 9.5);
+
+          if (sx >= 0 && sx < W && sy >= 0 && sy < H) {
+            const idx = sy * W + sx;
+            const depthShade = Math.max(0.18, Math.min(1.0, (1.15 - z2) * 0.62));
+            const shimmer = 0.85 + 0.15 * Math.sin(time * 3.0 + px * 6 + py * 6);
+            const lum = depthShade * weight * shimmer;
+            if (z2 > zBuf[idx] || lum > buffer[idx]) {
+              zBuf[idx] = z2;
+              buffer[idx] = Math.min(1.0, lum);
+            }
+          }
+        }
+
+        let out = '';
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const v = buffer[y * W + x];
+            const charIdx = Math.min(RAMP.length - 1, Math.floor(v * (RAMP.length - 1)));
+            out += v > 0.06 ? RAMP[charIdx] : ' ';
+          }
+          if (y < H - 1) out += '\n';
+        }
+        pre.textContent = out;
+      }
+
+      function loop() {
+        if (!running) return;
+        t += 0.022;
+        renderFrame(t);
+        rafId = requestAnimationFrame(loop);
+      }
+
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+          running = !running;
+          syncButtonUI();
+          if (running) {
+            loop();
+          } else if (rafId) {
+            cancelAnimationFrame(rafId);
+          }
+        });
+      }
+
+      syncButtonUI();
+      renderFrame(t);
+      if (running) loop();
+    })();
+  </script>
+</body>
+</html>

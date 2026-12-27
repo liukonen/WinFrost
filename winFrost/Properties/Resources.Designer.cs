@@ -63,7 +63,7 @@ namespace winFrost.Properties {
         /// <summary>
         ///   Looks up a localized string similar to WinFrost MIT License
         ///
-        ///Copyright (c) 2018
+        ///Copyright (c) 2018-2026
         ///
         ///Permission is hereby granted, free of charge, to any person obtaining a copy
         ///of this software and associated documentation files (the &quot;Software&quot;), to deal
