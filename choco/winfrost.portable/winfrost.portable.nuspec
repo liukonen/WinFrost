@@ -6,15 +6,28 @@
     <title>WinFrost (Portable)</title>
     <authors>Luke Liukonen</authors>
     <owners>liukonen</owners>
-    <licenseUrl>https://github.com/liukonen/WinFrost/blob/main/LICENSE</licenseUrl>
-    <projectUrl>https://github.com/liukonen/WinFrost</projectUrl>
+    <licenseUrl>https://github.com/liukonen/WinFrost/blob/main/license</licenseUrl>
+    <projectUrl>https://liukonen.dev/WinFrost/</projectUrl>
+    <docsUrl>https://liukonen.dev/WinFrost/</docsUrl>
     <projectSourceUrl>https://github.com/liukonen/WinFrost</projectSourceUrl>
+    <packageSourceUrl>https://github.com/liukonen/WinFrost/tree/main/choco/winfrost.portable</packageSourceUrl>
+    <iconUrl>https://raw.githubusercontent.com/liukonen/WinFrost/main/winFrost/icons/winfrost.png</iconUrl>
     <bugTrackerUrl>https://github.com/liukonen/WinFrost/issues</bugTrackerUrl>
     <releaseNotes>https://github.com/liukonen/WinFrost/releases/tag/v__VERSION__</releaseNotes>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
-    <description>Lightweight WebView2-based Windows desktop host (x64 portable archive with Start Menu shortcut).</description>
-    <summary>Lightweight WebView2-based Windows desktop host.</summary>
-    <tags>winfrost webview2 browser portable windows</tags>
+    <copyright>Copyright © 2026 Luke Liukonen</copyright>
+    <summary>Lightweight WebView2 desktop host that opens websites as standalone Windows apps.</summary>
+    <description><![CDATA[
+WinFrost is a lightweight WebView2-based Windows desktop host that opens websites as standalone desktop apps (site-specific browsers) without full browser chrome.
+
+This package distributes the **x64 portable archive** and creates a Start Menu shortcut for convenient launching.
+
+## Features
+- Runs web apps in isolated, standalone desktop windows powered by Microsoft Edge WebView2.
+- Portable x64 layout suitable for scripted or manual deployments.
+- Includes Start Menu shortcut integration.
+]]></description>
+    <tags>winfrost webview2 browser portable windows ssb</tags>
   </metadata>
   <files>
     <file src="tools\**" target="tools" />
