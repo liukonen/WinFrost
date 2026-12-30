@@ -11,11 +11,11 @@
     <docsUrl>https://liukonen.dev/WinFrost/</docsUrl>
     <projectSourceUrl>https://github.com/liukonen/WinFrost</projectSourceUrl>
     <packageSourceUrl>https://github.com/liukonen/WinFrost/tree/main/choco/winfrost.portable</packageSourceUrl>
-    <iconUrl>https://raw.githubusercontent.com/liukonen/WinFrost/main/winFrost/icons/winfrost.png</iconUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/liukonen/WinFrost@v0.1.7/winFrost/icons/winfrost.png</iconUrl>
     <bugTrackerUrl>https://github.com/liukonen/WinFrost/issues</bugTrackerUrl>
     <releaseNotes>https://github.com/liukonen/WinFrost/releases/tag/v__VERSION__</releaseNotes>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
-    <copyright>Copyright © 2026 Luke Liukonen</copyright>
+    <copyright>Copyright © Luke Liukonen</copyright>
     <summary>Lightweight WebView2 desktop host that opens websites as standalone Windows apps.</summary>
     <description><![CDATA[
 WinFrost is a lightweight WebView2-based Windows desktop host that opens websites as standalone desktop apps (site-specific browsers) without full browser chrome.
